@@ -1,0 +1,25 @@
+resources:
+  # Schema that holds the two metric views. Development mode prefixes the name
+  # (dev_<you>_bakehouse_views), so everything else takes the real name from
+  # ${resources.schemas.bakehouse_views.name} rather than a plain variable.
+  schemas:
+    bakehouse_views:
+      catalog_name: ${var.catalog}
+      name: bakehouse_views
+      comment: "Metric views on samples.bakehouse data. Created by the tableau_param_calcs_in_aibi bundle."
+
+  # Runs src/00_setup.sql on the SQL warehouse to create sales_metric_view and
+  # sales_metric_view_params. Run it once after the first deploy:
+  #   databricks bundle run setup_metric_views
+  jobs:
+    setup_metric_views:
+      name: "Bakehouse param calcs: create metric views"
+      tasks:
+        - task_key: create_metric_views
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../src/00_setup.sql
+            parameters:
+              catalog: ${resources.schemas.bakehouse_views.catalog_name}
+              schema: ${resources.schemas.bakehouse_views.name}

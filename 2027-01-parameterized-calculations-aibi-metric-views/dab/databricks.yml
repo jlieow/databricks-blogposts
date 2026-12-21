@@ -1,0 +1,31 @@
+bundle:
+  name: tableau_param_calcs_in_aibi
+
+# Resources live in resources/, the serialized dashboard and setup SQL in src/.
+# This matches what `databricks bundle generate dashboard` writes, so a later
+# `generate --resource bakehouse_param_calcs --force` overwrites the files in place.
+include:
+  - resources/*.yml
+
+variables:
+  # Resolved by name at deploy time, so no workspace-specific id is pinned.
+  # "Serverless Starter Warehouse" exists on every Free Edition workspace.
+  warehouse_id:
+    description: SQL warehouse that runs the setup SQL and backs the dashboard.
+    lookup:
+      warehouse: "Serverless Starter Warehouse"
+
+  # The bundle creates its schema in this existing catalog. Free Edition
+  # workspaces have `main` and `workspace`; any catalog you can create schemas in works.
+  catalog:
+    description: Existing catalog the bundle creates its schema in.
+    default: main
+
+targets:
+  # Development mode deploys a per-user copy: the dashboard and job get a
+  # "[dev <you>]" prefix and the schema becomes dev_<you>_bakehouse_views, so it
+  # never collides with another copy of this example in the same workspace.
+  # The host comes from the CLI profile passed with -p.
+  dev:
+    mode: development
+    default: true

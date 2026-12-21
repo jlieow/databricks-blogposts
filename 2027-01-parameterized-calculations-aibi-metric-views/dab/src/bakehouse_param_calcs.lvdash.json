@@ -1,0 +1,873 @@
+{
+  "datasets": [
+    {
+      "name": "bk_sales_summary",
+      "displayName": "sales_summary",
+      "queryLines": [
+        "SELECT\n",
+        "  t.product,\n",
+        "  :user_metric,\n",
+        "\n",
+        "  CASE\n",
+        "    WHEN array_contains(:user_metric, 'Total Revenue')\n",
+        "      THEN SUM(t.totalPrice)\n",
+        "    WHEN array_contains(:user_metric, 'Transaction Count')\n",
+        "      THEN COUNT(DISTINCT t.transactionID)\n",
+        "    WHEN array_contains(:user_metric, 'Avg Order Value')\n",
+        "      THEN SUM(t.totalPrice) / COUNT(DISTINCT t.transactionID)\n",
+        "  END AS `Metric`\n",
+        "\n",
+        "FROM samples.bakehouse.sales_transactions AS t\n",
+        "LEFT JOIN samples.bakehouse.sales_franchises AS f\n",
+        "  ON t.franchiseID = f.franchiseID\n",
+        "\n",
+        "GROUP BY ALL"
+      ],
+      "parameters": [
+        {
+          "displayName": "user_metric",
+          "keyword": "user_metric",
+          "dataType": "STRING",
+          "complexType": "MULTI",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Total Revenue"
+                },
+                {
+                  "value": "Transaction Count"
+                },
+                {
+                  "value": "Avg Order Value"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "columns": [
+        {
+          "displayName": "Total Revenue",
+          "description": "",
+          "expression": "SUM(`Metric`)"
+        },
+        {
+          "displayName": "Transaction Count",
+          "description": "",
+          "expression": "SUM(`Metric`)"
+        },
+        {
+          "displayName": "Avg Order Value",
+          "description": "",
+          "expression": "SUM(`Metric`)"
+        }
+      ]
+    },
+    {
+      "name": "38dd4fae",
+      "displayName": "sales_metric_view_summary",
+      "queryLines": [
+        "SELECT\n",
+        "  Product,\n",
+        "  :user_metric,\n",
+        "  \n",
+        "  CASE\n",
+        "    WHEN array_contains(:user_metric, 'Total Revenue')\n",
+        "      THEN MEASURE(`Total Revenue`)\n",
+        "    WHEN array_contains(:user_metric, 'Transaction Count')\n",
+        "      THEN MEASURE(`Transaction Count`)\n",
+        "    WHEN array_contains(:user_metric, 'Avg Order Value')\n",
+        "      THEN MEASURE(`Avg Order Value`)\n",
+        "  END AS `Metric`\n",
+        "\n",
+        "FROM sales_metric_view\n",
+        "\n",
+        "GROUP BY ALL"
+      ],
+      "parameters": [
+        {
+          "displayName": "user_metric",
+          "keyword": "user_metric",
+          "dataType": "STRING",
+          "complexType": "MULTI",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Total Revenue"
+                },
+                {
+                  "value": "Transaction Count"
+                },
+                {
+                  "value": "Avg Order Value"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "bk_metric_selection",
+      "displayName": "metric_selection",
+      "queryLines": [
+        "FROM (VALUES ('Transaction Count'), ('Avg Order Value'), ('Total Revenue')) AS MetricTable(metric_selection);"
+      ]
+    },
+    {
+      "name": "bk_metric_view",
+      "displayName": "sales_metric_view",
+      "queryLines": [
+        "SELECT\n",
+        "  Product,\n",
+        "  MEASURE(`Transaction Count`) AS `Transaction Count`,\n",
+        "  MEASURE(`Avg Order Value`) AS `Avg Order Value`,\n",
+        "  MEASURE(`Total Revenue`) AS `Total Revenue`\n",
+        "FROM sales_metric_view\n",
+        "GROUP BY Product"
+      ]
+    },
+    {
+      "name": "ds_mvparam_by_product",
+      "displayName": "param view by product",
+      "queryLines": [
+        "SELECT\n",
+        "  `Product`,\n",
+        "  MEASURE(`Selected Metric`) AS `Selected Metric`\n",
+        "FROM sales_metric_view_params(metric_choice => :metric_choice)\n",
+        "GROUP BY `Product`"
+      ],
+      "parameters": [
+        {
+          "displayName": "metric_choice",
+          "keyword": "metric_choice",
+          "dataType": "STRING",
+          "defaultSelection": {
+            "values": {
+              "dataType": "STRING",
+              "values": [
+                {
+                  "value": "Transaction Count"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "mvparam_metric_choices",
+      "displayName": "metric view param choices",
+      "queryLines": [
+        "SELECT * FROM VALUES ('Total Revenue'), ('Transaction Count'), ('Avg Order Value') AS t(metric_choice)"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "bk_page_main",
+      "displayName": "Can we parameter?",
+      "layout": [
+        {
+          "widget": {
+            "name": "bk_intro_text",
+            "multilineTextboxSpec": {
+              "lines": [
+                "<span style=\"font-size:24px;color:#052B4B\">**Are dynamic calculations possible?**</span><br><br>This dashboard demonstrates parameterised calculations using the <code>samples.bakehouse</code> schema available on all Databricks free edition workspaces.<br><br>Use the **global filter** to switch between metrics:<br>> Transaction Count<br>> Avg Order Value<br>> Total Revenue<br><br>Verdict:<span style=\"color: #00A972;\">**&#32; </span><span style=\"color: #00A972;\">possible, w</span><span style=\"color: #00A972;\">ith a combination of setting filter & parameter fields!!**</span>"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 5,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "bk_metric_by_product",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "bk_sales_summary",
+                  "fields": [
+                    {
+                      "name": "sum(Metric)",
+                      "expression": "SUM(`Metric`)"
+                    },
+                    {
+                      "name": "product",
+                      "expression": "`product`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "showTitle": true,
+                "title": "Dynamic Metric by Product"
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(Metric)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "product",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 5,
+            "y": 0,
+            "width": 7,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "7da4fe55",
+            "multilineTextboxSpec": {
+              "lines": [
+                "**Metric View Outputs (Validation Benchmarks)**"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 6,
+            "width": 12,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "6fa3d7bc",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "bk_metric_view",
+                  "fields": [
+                    {
+                      "name": "sum(Transaction Count)",
+                      "expression": "SUM(`Transaction Count`)"
+                    },
+                    {
+                      "name": "Product",
+                      "expression": "`Product`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "title": "Transaction Count by Product",
+                "showTitle": true
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(Transaction Count)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "Product",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 7,
+            "width": 4,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "5dd7a058",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "bk_metric_view",
+                  "fields": [
+                    {
+                      "name": "sum(Avg Order Value)",
+                      "expression": "SUM(`Avg Order Value`)"
+                    },
+                    {
+                      "name": "Product",
+                      "expression": "`Product`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "title": "Avg Order Value by Product",
+                "showTitle": true
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(Avg Order Value)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "Product",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 7,
+            "width": 4,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "9f3c9516",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "bk_metric_view",
+                  "fields": [
+                    {
+                      "name": "sum(Total Revenue)",
+                      "expression": "SUM(`Total Revenue`)"
+                    },
+                    {
+                      "name": "Product",
+                      "expression": "`Product`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "title": "Total Revenue by Product",
+                "showTitle": true
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(Total Revenue)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "Product",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 7,
+            "width": 4,
+            "height": 6
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "bmp_page_mvparam",
+      "displayName": "Metric View Parameter",
+      "layout": [
+        {
+          "widget": {
+            "name": "bmp_mvparam_intro",
+            "multilineTextboxSpec": {
+              "lines": [
+                "<span style=\"font-size:24px;color:#052B4B\">**Same picker, governed in the metric view**</span><br><br>Same dashboard as the <b>Can we parameter?</b> page, but the <code>CASE</code> lives inside the metric view <code>sales_metric_view_params</code>, behind a <code>metric_choice</code> parameter:<br><br><code>FROM sales_metric_view_params(metric_choice => :metric_choice)</code><br><br>Use the **\"Metric View Parameter\" Filter** global filter to switch between metrics:<br>> Transaction Count<br>> Avg Order Value<br>> Total Revenue<br><br>Requires Databricks Runtime 18.2+."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 5,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "bmp_mvparam_by_product",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_mvparam_by_product",
+                  "fields": [
+                    {
+                      "name": "sum(Selected Metric)",
+                      "expression": "SUM(`Selected Metric`)"
+                    },
+                    {
+                      "name": "Product",
+                      "expression": "`Product`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "showTitle": true,
+                "title": "Dynamic Metric by Product"
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(Selected Metric)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "Product",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 5,
+            "y": 0,
+            "width": 7,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "bmp_7da4fe55",
+            "multilineTextboxSpec": {
+              "lines": [
+                "**Metric View Outputs (Validation Benchmarks)**"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 6,
+            "width": 12,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "bmp_6fa3d7bc",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "bk_metric_view",
+                  "fields": [
+                    {
+                      "name": "sum(Transaction Count)",
+                      "expression": "SUM(`Transaction Count`)"
+                    },
+                    {
+                      "name": "Product",
+                      "expression": "`Product`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "title": "Transaction Count by Product",
+                "showTitle": true
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(Transaction Count)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "Product",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 7,
+            "width": 4,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "bmp_5dd7a058",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "bk_metric_view",
+                  "fields": [
+                    {
+                      "name": "sum(Avg Order Value)",
+                      "expression": "SUM(`Avg Order Value`)"
+                    },
+                    {
+                      "name": "Product",
+                      "expression": "`Product`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "title": "Avg Order Value by Product",
+                "showTitle": true
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(Avg Order Value)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "Product",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 7,
+            "width": 4,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "bmp_9f3c9516",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "bk_metric_view",
+                  "fields": [
+                    {
+                      "name": "sum(Total Revenue)",
+                      "expression": "SUM(`Total Revenue`)"
+                    },
+                    {
+                      "name": "Product",
+                      "expression": "`Product`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "frame": {
+                "title": "Total Revenue by Product",
+                "showTitle": true
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(Total Revenue)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "Product",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "label": {
+                  "show": true
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 7,
+            "width": 4,
+            "height": 6
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "bk_page_filters",
+      "displayName": "Global Filters",
+      "layout": [
+        {
+          "widget": {
+            "name": "bk_filter_metric",
+            "queries": [
+              {
+                "name": "dashboards/01f137e0a47618bdb330d5115c758436/datasets/01f1424f67ae140e92c5d4bf4849682c_metric_selection",
+                "query": {
+                  "datasetName": "bk_metric_selection",
+                  "fields": [
+                    {
+                      "name": "metric_selection",
+                      "expression": "`metric_selection`"
+                    },
+                    {
+                      "name": "metric_selection_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "parameter_dashboards/01f137e0a47618bdb330d5115c758436/datasets/01f1424f67ae13edb1dde18eeec443f9_user_metric",
+                "query": {
+                  "datasetName": "bk_sales_summary",
+                  "parameters": [
+                    {
+                      "name": "user_metric",
+                      "keyword": "user_metric"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "parameter_dashboards/01f137e0a47618bdb330d5115c758436/datasets/01f1424f70b415f88b40f10dea01d8a7_user_metric",
+                "query": {
+                  "datasetName": "38dd4fae",
+                  "parameters": [
+                    {
+                      "name": "user_metric",
+                      "keyword": "user_metric"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "showTitle": true,
+                "title": "\"Can we parameter?\" Filter"
+              },
+              "selection": {
+                "defaultSelection": {
+                  "values": {
+                    "dataType": "STRING",
+                    "values": [
+                      {
+                        "value": "Transaction Count"
+                      }
+                    ]
+                  }
+                }
+              },
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "parameterName": "user_metric",
+                    "queryName": "parameter_dashboards/01f137e0a47618bdb330d5115c758436/datasets/01f1424f67ae13edb1dde18eeec443f9_user_metric"
+                  },
+                  {
+                    "fieldName": "metric_selection",
+                    "queryName": "dashboards/01f137e0a47618bdb330d5115c758436/datasets/01f1424f67ae140e92c5d4bf4849682c_metric_selection"
+                  },
+                  {
+                    "parameterName": "user_metric",
+                    "queryName": "parameter_dashboards/01f137e0a47618bdb330d5115c758436/datasets/01f1424f70b415f88b40f10dea01d8a7_user_metric"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "bmp_filter_metric_choice",
+            "queries": [
+              {
+                "name": "choices_metric_choice",
+                "query": {
+                  "datasetName": "mvparam_metric_choices",
+                  "fields": [
+                    {
+                      "name": "metric_choice",
+                      "expression": "`metric_choice`"
+                    },
+                    {
+                      "name": "metric_choice_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "param_mc_by_product",
+                "query": {
+                  "datasetName": "ds_mvparam_by_product",
+                  "parameters": [
+                    {
+                      "name": "metric_choice",
+                      "keyword": "metric_choice"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "showTitle": true,
+                "title": "\"Metric View Parameter\" Filter"
+              },
+              "selection": {
+                "defaultSelection": {
+                  "values": {
+                    "dataType": "STRING",
+                    "values": [
+                      {
+                        "value": "Transaction Count"
+                      }
+                    ]
+                  }
+                }
+              },
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "parameterName": "metric_choice",
+                    "queryName": "param_mc_by_product"
+                  },
+                  {
+                    "fieldName": "metric_choice",
+                    "queryName": "choices_metric_choice"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 1,
+            "y": 0,
+            "width": 1,
+            "height": 2
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_GLOBAL_FILTERS",
+      "layoutVersion": "GRID_V1"
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "widgetHeaderAlignment": "ALIGNMENT_UNSPECIFIED"
+    },
+    "applyModeEnabled": false
+  }
+}

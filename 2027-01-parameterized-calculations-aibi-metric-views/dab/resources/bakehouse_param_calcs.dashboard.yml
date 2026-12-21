@@ -1,0 +1,19 @@
+resources:
+  dashboards:
+    # The resource key is what you pass to `generate --resource` and `deployment bind`.
+    bakehouse_param_calcs:
+      display_name: "Bakehouse Param Calcs Demo"
+      warehouse_id: ${var.warehouse_id}
+
+      # The dashboard queries use unqualified names (FROM sales_metric_view), so
+      # these decide which schema they read. Use the resource references: dev
+      # mode prefixes the schema name.
+      dataset_catalog: ${resources.schemas.bakehouse_views.catalog_name}
+      dataset_schema: ${resources.schemas.bakehouse_views.name}
+
+      # Resolved relative to this file.
+      file_path: ../src/bakehouse_param_calcs.lvdash.json
+      parent_path: ${workspace.file_path}
+
+      # Viewers run queries with their own credentials.
+      embed_credentials: false
